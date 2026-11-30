@@ -20,18 +20,24 @@ def process_one():
     failure = None
     try:
         parameters = Parameters.model_validate(job["parameters"])
-        result = algorithm.evaluate(dataset["rows"], parameters)
+        analysis = algorithm.analyze(dataset["rows"], parameters)
+        result = analysis["result"]
         records = result["records"]
         if not records or any(set(record) != set(records[0]) for record in records):
             raise ValueError("Calculation returned inconsistent output rows.")
         report = {
             "dataset_sha256": dataset["checksum"],
             "observations": dataset["row_count"],
+            "mode": analysis["mode"],
             "metrics": result["metrics"],
             "diagnostics": result["diagnostics"],
             "handoff": decision.handoff(result),
             "artifact": {"columns": list(records[0]), "records": records},
         }
+        # The model set is only present when gears were ambiguous; it is the
+        # basis the ledger judges claims against.
+        if analysis["ensemble"] is not None:
+            report["ensemble"] = analysis["ensemble"]
         json.dumps(report, allow_nan=False)
     except ValueError as error:
         failure = str(error)[:300]

@@ -25,6 +25,12 @@ class Observation(BaseModel):
     remaining_km: float = Field(ge=0, le=900)
     service_cost: float = Field(ge=1, le=8)
     observed: int = Field(ge=0, le=1)
+    # Recording provenance for the sand-ratio table. A recording period is one
+    # source of table readings, so every row in a period shares one ``gear``.
+    # Leave ``gear`` null on a period whose gear was lost and must be enumerated.
+    segment: str | None = Field(default=None, min_length=1, max_length=48, pattern=r"^[A-Za-z0-9._-]+$")
+    period: str | None = Field(default=None, min_length=1, max_length=48, pattern=r"^[A-Za-z0-9._-]+$")
+    gear: int | None = Field(default=None, ge=0, le=1)
 
 
 class Parameters(BaseModel):

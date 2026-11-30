@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from src.cache import client
 from src.database import pool
-from src.domain import contract, decision
+from src.domain import contract, decision, gears
 from src.enums import Role
 from src.models import audit
 from src.principal import require
@@ -30,6 +30,15 @@ def workflow():
         "observation": contract.Observation.model_json_schema(),
         "parameters": contract.Parameters.model_json_schema(),
         "handoff_rule": decision.RULE,
+        "gear_ambiguity": {
+            "gears": list(gears.GEARS),
+            "restore": "grit_pct under gear 1 reads 100 - grit_pct",
+            "unit": "period",
+            "max_ambiguous": gears.MAX_AMBIGUOUS,
+            "reserve_bay_km": gears.RESERVE_BAY_KM,
+            "claim_rule": "all possible models must pass the gate and agree on reserve_bay; "
+                          "the shortest window is handed; others are held",
+        },
     }
 
 

@@ -60,8 +60,26 @@ curl --fail http://127.0.0.1:18278/api/auth/login \
 | `remaining_km` | 0–900 |
 | `service_cost` | 1–8 |
 | `observed` | 0–1 |
+| `period` | 可选，1–48 字符 |
+| `gear` | 可选，0 或 1 |
 
 调优字段为 `tree_depth`。可查阅 `backend/src/domain/algorithm.py` 中的拟合、指标和导出字段。`fixture.py` 固定模拟数据随机种子，作业保存输入哈希及算法参数。演示数据用于验证代码和交接流程，门槛为该模拟团队的验收设置。
+
+## 砂率档位与领单
+
+砂率表按两档读数：同一真实砂率在一档读作 `r`，在另一档读作 `100 - r`。换档后若某时段（`period`）没记清用的是哪一档，就把该时段的 `gear` 留空。每段按同一档还原砂率，所有时段的档位组合都要重训，并用同一批留样（共享划分的 holdout）验收。
+
+- 若批次不含缺档时段，作业为单模型，输出与既有流程完全一致。
+- 含缺档时段时，作业为 `ensemble`：报告里的 `ensemble.models` 列出每个档位组合，`metrics` 取各模型的最差值作为复核门槛依据。
+- 某辆车能否领换盘单：所有仍可能的模型都过原门槛（`weighted_holdout_mae ≤ 65`），且对该车是否要备车位的判断一致。满足时窗口取各模型中最短的 `replacement_window_km`，否则挂起。
+
+审批通过后通过账本接口操作：
+
+- `GET /api/runs/{id}/ledger` 查看当前各车是 `claimed`、`claimable` 还是 `held`，以及每次领单的 `basis_models`。
+- `POST /api/runs/{id}/calibrations`（reviewer）登记晚到的校表记录，字段 `period`、`gear`。它按所涉时段排除错档组合，未领单按剩下的模型重判。
+- `POST /api/runs/{id}/claims`（analyst）执行领单。校表回执和领单并发时按账本入账先后定；已领单按原依据回读，后续校表不会改变它。
+
+账本写入按运行加咨询锁，入账顺序即并发裁决顺序。领单在被接受时冻结其窗口与备车位判断。
 
 ## 源码
 
